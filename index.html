@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WiFi Ghost Explorer</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden;font-family:'Tahoma','Segoe UI',sans-serif;font-size:11px;background:#0078D7;user-select:none;-webkit-user-select:none}
+#desktop{position:relative;width:100%;height:100%;background:linear-gradient(135deg,#0A4F8C 0%,#1B8AC4 30%,#2BB5F5 50%,#87CEEB 70%,#4A90C4 100%);overflow:hidden}
+#desktop::before{content:'';position:absolute;bottom:0;left:0;right:0;height:45%;background:linear-gradient(180deg,transparent 0%,rgba(135,206,235,0.3) 30%,rgba(76,153,0,0.4) 100%);pointer-events:none}
+#desktop::after{content:'';position:absolute;bottom:0;left:0;right:0;height:20%;background:linear-gradient(0deg,rgba(34,139,34,0.5) 0%,transparent 100%);pointer-events:none}
+
+/* Desktop icons */
+.desktop-icon{position:absolute;width:72px;text-align:center;cursor:pointer;padding:4px;border:1px solid transparent;border-radius:3px;transition:border-color .1s}
+.desktop-icon:hover{background:rgba(0,0,100,0.25);border-color:rgba(255,255,255,0.3)}
+.desktop-icon .icon-img{width:48px;height:48px;margin:0 auto 4px;display:flex;align-items:center;justify-content:center;font-size:32px;filter:drop-shadow(1px 1px 2px rgba(0,0,0,0.5))}
+.desktop-icon .icon-label{color:#fff;text-shadow:1px 1px 3px rgba(0,0,0,0.9),0 0 4px rgba(0,0,0,0.7);font-size:11px;font-weight:bold;line-height:1.2;word-wrap:break-word;max-width:68px}
+
+/* Taskbar */
+#taskbar{position:absolute;bottom:0;left:0;right:0;height:36px;background:linear-gradient(180deg,#1F5FC9 0%,#2867D0 3%,#3376D4 6%,#3376D4 94%,#2B5CC2 97%,#1B4FB5 100%);border-top:1px solid #4B8BE5;display:flex;align-items:center;z-index:1000;box-shadow:0 -1px 4px rgba(0,0,0,0.3)}
+#start-btn{height:28px;padding:0 12px 0 8px;background:linear-gradient(180deg,#3C9A3C 0%,#2D8A2D 20%,#1E7A1E 50%,#2D8A2D 80%,#3C9A3C 100%);border:1px solid #1A6B1A;border-radius:0 8px 8px 0;color:#fff;font-weight:bold;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:6px;margin-left:4px;text-shadow:0 1px 1px rgba(0,0,0,0.4);box-shadow:inset 0 1px 0 rgba(255,255,255,0.2),0 1px 2px rgba(0,0,0,0.3);transition:background .1s}
+#start-btn:hover{background:linear-gradient(180deg,#4CAF4C 0%,#3D9A3D 20%,#2E8A2E 50%,#3D9A3D 80%,#4CAF4C 100%)}
+#start-btn .win-logo{font-size:16px}
+#taskbar-items{flex:1;display:flex;align-items:center;padding:0 8px;gap:3px;overflow-x:auto}
+.taskbar-item{height:24px;padding:0 10px;background:linear-gradient(180deg,#3C7FD0 0%,#2D6FC0 50%,#1D5FB0 100%);border:1px solid #1A4F90;border-radius:2px;color:#fff;font-size:11px;cursor:pointer;display:flex;align-items:center;gap:4px;white-space:nowrap;box-shadow:inset 0 1px 0 rgba(255,255,255,0.1)}
+.taskbar-item.active{background:linear-gradient(180deg,#4A8FD8 0%,#3D7FC8 50%,#2D6FB8 100%);box-shadow:inset 0 0 4px rgba(255,255,255,0.15)}
+#tray{display:flex;align-items:center;gap:8px;padding:0 10px;height:100%;color:#fff;font-size:11px}
+#clock{font-size:11px;font-weight:bold;text-shadow:0 1px 1px rgba(0,0,0,0.3)}
+
+/* Window */
+.window{position:absolute;background:#ECE9D8;border:2px solid #0054E3;border-radius:6px 6px 0 0;box-shadow:2px 2px 8px rgba(0,0,0,0.4);display:flex;flex-direction:column;min-width:300px;min-height:200px;overflow:hidden}
+.window.maximized{border-radius:0;border:2px solid #0054E3}
+.window-titlebar{background:linear-gradient(180deg,#0058E6 0%,#3174E8 8%,#2B6DE0 50%,#1A5CD4 92%,#0048CC 100%);height:28px;display:flex;align-items:center;padding:0 4px 0 6px;cursor:move;border-radius:4px 4px 0 0;flex-shrink:0}
+.window.minimized .window-body{display:none}
+.window.minimized{min-width:0;min-height:0;overflow:hidden}
+.window.minimized .window-titlebar{background:linear-gradient(180deg,#7A7A7A 0%,#6A6A6A 50%,#5A5A5A 100%);height:24px}
+.window-titlebar .title{color:#fff;font-size:12px;font-weight:bold;flex:1;text-shadow:0 1px 1px rgba(0,0,0,0.3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.window-titlebar .win-icon{font-size:14px;margin-right:4px}
+.win-btn{width:21px;height:21px;border:1px solid rgba(0,0,0,0.3);border-radius:3px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:12px;margin-left:2px;color:#fff;font-weight:bold;text-shadow:0 1px 1px rgba(0,0,0,0.3)}
+.win-btn:hover{background:rgba(255,255,255,0.2)}
+.win-btn.close-btn{background:linear-gradient(180deg,#E08060 0%,#D06040 50%,#C04020 100%)}
+.win-btn.close-btn:hover{background:linear-gradient(180deg,#F09070 0%,#E07050 50%,#D05030 100%)}
+.window-body{flex:1;overflow:auto;position:relative}
+.window-body::-webkit-scrollbar{width:14px}
+.window-body::-webkit-scrollbar-track{background:#F0EDE5;border-left:1px solid #D0C8B8}
+.window-body::-webkit-scrollbar-thumb{background:#C0B8A8;border:1px solid #A89888}
+
+/* Floor Plan */
+.floor-container{width:100%;height:100%;position:relative;overflow:hidden}
+#floor-canvas{display:block}
+
+/* Ghost legend */
+.ghost-legend{position:absolute;bottom:8px;right:8px;background:rgba(236,233,216,0.95);border:1px solid #999;border-radius:4px;padding:8px;font-size:11px;z-index:10}
+.ghost-legend h4{margin-bottom:4px;font-size:11px;color:#333}
+.legend-item{display:flex;align-items:center;gap:6px;margin:3px 0;color:#444;font-size:11px}
+.legend-dot{width:12px;height:12px;border-radius:50%;border:1px solid rgba(0,0,0,0.2)}
+
+/* Signal panel */
+.signal-panel{position:absolute;top:8px;right:8px;background:rgba(236,233,216,0.95);border:1px solid #999;border-radius:4px;padding:8px;z-index:10;font-size:11px;min-width:140px}
+.signal-panel h4{margin-bottom:4px;color:#333;font-size:11px}
+.signal-meter{margin:4px 0;display:flex;align-items:center;gap:4px}
+.signal-meter label{min-width:50px;color:#444}
+.signal-bar{flex:1;height:12px;background:#ddd;border-radius:2px;overflow:hidden;border:1px solid #999}
+.signal-fill{height:100%;border-radius:1px;transition:width .3s,background .3s}
+.signal-value{min-width:35px;text-align:right;color:#666;font-size:10px}
+
+/* Control panel */
+.control-panel{position:absolute;bottom:8px;left:8px;background:rgba(236,233,216,0.95);border:1px solid #999;border-radius:4px;padding:8px;z-index:10;font-size:11px;min-width:180px}
+.control-panel h4{margin-bottom:6px;color:#333;font-size:11px}
+.control-row{display:flex;align-items:center;justify-content:space-between;margin:4px 0;color:#444}
+.control-row input[type=range]{width:80px;accent-color:#0054E3}
+.control-row button{padding:2px 8px;font-size:10px;cursor:pointer;background:linear-gradient(180deg,#F6F6F4 0%,#ECE9D8 100%);border:1px solid #ACA899;border-radius:2px}
+.control-row button:hover{background:linear-gradient(180deg,#FFFFFF 0%,#F6F6F4 100%)}
+.control-row button.active-btn{background:linear-gradient(180deg,#D4D0C8 0%,#C8C4BC 100%);box-shadow:inset 0 1px 2px rgba(0,0,0,0.2)}
+
+/* WiFi Radar widget */
+.radar-container{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:200px;height:200px}
+#radar-canvas{border-radius:50%;box-shadow:0 0 20px rgba(0,200,0,0.3)}
+
+/* Status bar */
+.status-bar{height:22px;background:#ECE9D8;border-top:1px solid #D0C8B8;display:flex;align-items:center;padding:0 8px;font-size:11px;color:#444;gap:16px;flex-shrink:0}
+.status-bar .status-section{border-left:1px solid #D0C8B8;padding-left:12px}
+.status-bar .status-section:first-child{border-left:none;padding-left:0}
+
+/* WiFi AP markers */
+.ap-marker{position:absolute;width:24px;height:24px;border-radius:50%;background:radial-gradient(circle,rgba(0,120,215,0.6) 0%,rgba(0,120,215,0.1) 70%,transparent 100%);border:2px solid #0078D7;display:flex;align-items:center;justify-content:center;font-size:10px;cursor:pointer;z-index:5;transition:transform .2s}
+.ap-marker:hover{transform:scale(1.2)}
+.ap-label{position:absolute;top:28px;left:50%;transform:translateX(-50%);color:#fff;font-size:9px;text-shadow:1px 1px 2px rgba(0,0,0,0.8);white-space:nowrap;pointer-events:none}
+
+/* Notification */
+.notification{position:absolute;top:50px;right:10px;background:#ECE9D8;border:1px solid #0054E3;border-radius:4px;padding:10px 14px;font-size:11px;color:#333;z-index:500;box-shadow:2px 2px 8px rgba(0,0,0,0.3);max-width:250px;transform:translateX(300px);transition:transform .3s ease-out}
+.notification.show{transform:translateX(0)}
+.notification .notif-title{font-weight:bold;margin-bottom:2px;color:#0054E3}
+.notification .notif-body{color:#444}
+
+/* Tooltip */
+.tooltip{position:absolute;background:#FFFFCC;border:1px solid #000;padding:4px 8px;font-size:11px;z-index:999;pointer-events:none;box-shadow:1px 1px 3px rgba(0,0,0,0.2);max-width:200px}
+</style>
+</head>
+<body>
+<div id="desktop">
+  <!-- Desktop Icons -->
+  <div class="desktop-icon" style="left:20px;top:60px" ondblclick="openWindow('floorplan')">
+    <div class="icon-img">📡</div>
+    <div class="icon-label">WiFi Explorer</div>
+  </div>
+  <div class="desktop-icon" style="left:20px;top:170px" ondblclick="openWindow('radar')">
+    <div class="icon-img">🛸</div>
+    <div class="icon-label">Ghost Radar</div>
+  </div>
+  <div class="desktop-icon" style="left:20px;top:280px" ondblclick="openWindow('stats')">
+    <div class="icon-img">📊</div>
+    <div class="icon-label">Signal Stats</div>
+  </div>
+  <div class="desktop-icon" style="left:20px;top:390px" ondblclick="openWindow('about')">
+    <div class="icon-img">ℹ️</div>
+    <div class="icon-label">About</div>
+  </div>
+
+  <!-- Windows container -->
+  <div id="windows-container"></div>
+
+  <!-- Notifications -->
+  <div id="notification" class="notification">
+    <div class="notif-title">📡 WiFi Ghost Alert</div>
+    <div class="notif-body" id="notif-body"></div>
+  </div>
+</div>
+
+<!-- Taskbar -->
+<div id="taskbar">
+  <button id="start-btn"><span class="win-logo">🪟</span><span>start</span></button>
+  <div id="taskbar-items"></div>
+  <div id="tray">
+    <span id="tray-icon">📶</span>
+    <span id="clock"></span>
+  </div>
+</div>
+
+<script>
+// ==================== WiFi Ghost Explorer ====================
+// A Windows XP-styled desktop for exploring WiFi-detectable ghost movements
+
+// --- Seeded PRNG for deterministic simulated data ---
+function mulberry32(a) {
+  return function() {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    var t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  }
+}
+const rng = mulberry32(42);
+
+// --- State ---
+const state = {
+  apCount: 3,
+  ghosts: [],
+  apPositions: [],
+  roomBounds: [],
+  signalStrength: 100,
+  scanRadius: 150,
+  showRings: true,
+  showTrails: true,
+  animSpeed: 1,
+  scanAngle: 0,
+  time: 0,
+  windowZ: 100,
+  windows: {},
+  ghostLog: []
+};
+
+// --- Clock ---
+function updateClock() {
+  const now = new Date();
+  document.getElementById('clock').textContent = now.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+}
+updateClock();
+setInterval(updateClock, 1000);
+
+// --- Ghost class ---
+class Ghost {
+  constructor(id, name, color) {
+    this.id = id;
+    this.name = name;
+    this.color = color;
+    this.x = 200 + rng() * 400;
+    this.y = 150 + rng() * 300;
+    this.vx = (rng() - 0.5) * 2;
+    this.vy = (rng() - 0.5) * 2;
+    this.size = 15 + rng() * 15;
+    this.trail = [];
+    this.opacity = 0.7 + rng() * 0.3;
+    this.pulsePhase = rng() * Math.PI * 2;
+    this.detected = true;
+  }
+  update(dt) {
+    // Random direction changes
+    if (rng() < 0.02) {
+      this.vx = (rng() - 0.5) * 2;
+      this.vy = (rng() - 0.5) * 2;
+    }
+    this.x += this.vx * dt * state.animSpeed;
+    this.y += this.vy * dt * state.animSpeed;
+    // Wrap around
+    if (this.x < -50) this.x = 850;
+    if (this.x > 850) this.x = -50;
+    if (this.y < -50) this.y = 600;
+    if (this.y > 600) this.y = -50;
+    // Trail
+    if (state.showTrails) {
+      this.trail.push({x: this.x, y: this.y, t: state.time});
+      if (this.trail.length > 30) this.trail.shift();
+    }
+  }
+  drawGhost(ctx, cx, cy) {
+    const pulse = Math.sin(state.time * 3 + this.pulsePhase) * 0.15 + 1;
+    const s = this.size * pulse;
+    // Glow
+    const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, s * 2.5);
+    glow.addColorStop(0, this.color + '60');
+    glow.addColorStop(0.5, this.color + '20');
+    glow.addColorStop(1, this.color + '00');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(cx, cy, s * 2.5, 0, Math.PI * 2);
+    ctx.fill();
+    // Body
+    ctx.globalAlpha = this.opacity * pulse;
+    ctx.fillStyle = this.color;
+    ctx.beginPath();
+    // Head
+    ctx.arc(cx, cy - s * 0.5, s * 0.4, 0, Math.PI * 2);
+    ctx.fill();
+    // Body
+    ctx.beginPath();
+    ctx.moveTo(cx - s * 0.4, cy - s * 0.2);
+    ctx.lineTo(cx - s * 0.6, cy + s * 0.8);
+    ctx.lineTo(cx + s * 0.6, cy + s * 0.8);
+    ctx.lineTo(cx + s * 0.4, cy - s * 0.2);
+    ctx.fill();
+    // Eyes
+    ctx.globalAlpha = this.opacity;
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.arc(cx - s * 0.12, cy - s * 0.55, s * 0.08, 0, Math.PI * 2);
+    ctx.arc(cx + s * 0.12, cy - s * 0.55, s * 0.08, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#000';
+    ctx.beginPath();
+    ctx.arc(cx - s * 0.1, cy - s * 0.55, s * 0.04, 0, Math.PI * 2);
+    ctx.arc(cx + s * 0.14, cy - s * 0.55, s * 0.04, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+  drawTrail(ctx) {
+    if (!state.showTrails || this.trail.length < 2) return;
+    ctx.strokeStyle = this.color + '40';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(this.trail[0].x, this.trail[0].y);
+    for (let i = 1; i < this.trail.length; i++) {
+      ctx.lineTo(this.trail[i].x, this.trail[i].y);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+}
+
+// --- Initialize Ghosts ---
+function initGhosts() {
+  const names = ['Phantom','Shadow','Wisp','Specter','Wraith','Polter','Banshee','Echo'];
+  const colors = ['#00BFFF','#FF69B4','#98FB98','#DDA0DD','#87CEEB','#F0E68C','#FFA07A','#E0B0FF'];
+  const count = 3 + Math.floor(rng() * 4);
+  state.ghosts = [];
+  for (let i = 0; i < count; i++) {
+    state.ghosts.push(new Ghost(i, names[i], colors[i]));
+  }
+}
+
+// --- Initialize AP positions ---
+function initAPs() {
+  const names = ['AP-1F','AP-2F','AP-3F'];
+  state.apPositions = [
+    {x: 120, y: 100, name: names[0]},
+    {x: 680, y: 150, name: names[1]},
+    {x: 400, y: 450, name: names[2]}
+  ];
+}
+
+// --- Window Management ---
+function openWindow(type) {
+  if (state.windows[type]) {
+    focusWindow(type);
+    return;
+  }
+  const container = document.getElementById('windows-container');
+  const id = 'win-' + type;
+  const w = type === 'floorplan' ? Math.min(700, window.innerWidth - 40) : Math.min(450, window.innerWidth - 40);
+  const h = type === 'floorplan' ? Math.min(500, window.innerHeight - 80) : Math.min(400, window.innerHeight - 80);
+  const x = Math.max(10, (window.innerWidth - w) / 2 + (rng() - 0.5) * 100);
+  const y = Math.max(10, (window.innerHeight - h) / 2 - 20 + (rng() - 0.5) * 80);
+  state.windowZ++;
+  const win = document.createElement('div');
+  win.className = 'window';
+  win.id = id;
+  win.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px;z-index:${state.windowZ}`;
+  let titleBarHTML = '';
+  let bodyHTML = '';
+  switch(type) {
+    case 'floorplan':
+      titleBarHTML = '📡 WiFi Ghost Explorer';
+      bodyHTML = `<div class="floor-container"><canvas id="floor-canvas" width="${w-4}" height="${h-32}"></canvas><div class="ghost-legend"><h4>👻 Detected Ghosts</h4><div id="legend-content"></div></div><div class="signal-panel"><h4>📶 Signal Meter</h4><div id="signal-bars"></div></div><div class="control-panel"><h4>⚙️ Controls</h4><div class="control-row"><label>Speed</label><input type="range" min="0.2" max="3" step="0.1" value="1" oninput="state.animSpeed=parseFloat(this.value);this.parentElement.querySelector('.speed-val').textContent=this.value"></div><div class="control-row"><span class="speed-val">1.0</span><button onclick="resetGhosts()">Reset</button></div><div class="control-row"><button onclick="toggleTrails()">Toggle Trails</button></div><div class="control-row"><button onclick="toggleRings()">Toggle Rings</button></div></div></div>`;
+      break;
+    case 'radar':
+      titleBarHTML = '🛸 Ghost Radar';
+      bodyHTML = `<div style="display:flex;align-items:center;justify-content:center;height:100%;background:#1a1a2e"><canvas id="radar-canvas" width="200" height="200" style="border-radius:50%;box-shadow:0 0 30px rgba(0,255,0,0.3)"></canvas></div>`;
+      break;
+    case 'stats':
+      titleBarHTML = '📊 Signal Statistics';
+      bodyHTML = `<div style="padding:16px;font-size:12px;color:#333"><div style="margin-bottom:12px"><strong>Ghost Activity Log</strong></div><div id="log-content" style="max-height:300px;overflow-y:auto;font-family:monospace;font-size:11px;color:#444"></div></div>`;
+      break;
+    case 'about':
+      titleBarHTML = 'ℹ️ About WiFi Ghost Explorer';
+      bodyHTML = `<div style="padding:20px;font-size:11px;color:#333">
+        <div style="text-align:center;margin-bottom:16px">
+          <div style="font-size:48px;margin-bottom:8px">👻📡</div>
+          <div style="font-size:16px;font-weight:bold;color:#0054E3">WiFi Ghost Explorer</div>
+          <div style="font-size:10px;color:#666">Version 1.0 — Inspired by RuView (57K+ stars)</div>
+        </div>
+        <div style="border:1px solid #ACA899;background:#fff;padding:10px;margin:12px 0;font-size:11px;line-height:1.5">
+          <strong>Concept:</strong> WiFi signals can detect human presence by measuring phase shifts in the signal as people move. This visualization simulates ghost-like figures detected by multiple WiFi access points — inspired by RuView's commodity WiFi spatial intelligence.<br><br>
+          <strong>How it works:</strong><br>
+          • 3 WiFi APs monitor a floor plan<br>
+          • Ghosts move through the space, detected by signal disruption<br>
+          • Each ghost has a unique signature (color, size, speed)<br>
+          • Trails show movement history<br>
+          • Signal rings visualize AP coverage areas<br><br>
+          <strong>Built by:</strong> Creative Auto-Developer<br>
+          <strong>Date:</strong> ${new Date().toLocaleDateString()}
+        </div>
+      </div>`;
+      break;
+  }
+  win.innerHTML = `
+    <div class="window-titlebar" data-winid="${type}">
+      <span class="win-icon"></span>
+      <span class="title">${titleBarHTML}</span>
+      <div class="win-btn close-btn" onclick="closeWindow('${type}')" title="Close">✕</div>
+      <div class="win-btn" onclick="minimizeWindow('${type}')" title="Minimize">_</div>
+      <div class="win-btn" onclick="maximizeWindow('${type}')" title="Maximize">□</div>
+    </div>
+    <div class="window-body">${bodyHTML}</div>
+    <div class="status-bar">
+      <span class="status-section" id="${id}-status">Ready</span>
+      <span class="status-section" id="${id}-ghosts">Ghosts: ${state.ghosts.length}</span>
+      <span class="status-section" id="${id}-aps">APs: ${state.apPositions.length}</span>
+    </div>
+  `;
+  container.appendChild(win);
+  state.windows[type] = win;
+  focusWindow(type);
+  initWindow(type);
+  updateTaskbar();
+  makeDraggable(win);
+}
+
+function initWindow(type) {
+  if (type === 'floorplan' && state.ghosts.length === 0) {
+    initGhosts();
+    initAPs();
+  }
+  if (type === 'floorplan') {
+    updateLegend();
+  }
+}
+
+function closeWindow(type) {
+  const win = state.windows[type];
+  if (win) {
+    win.remove();
+    delete state.windows[type];
+    updateTaskbar();
+  }
+}
+
+function minimizeWindow(type) {
+  const win = state.windows[type];
+  if (win) {
+    win.classList.add('minimized');
+    const item = document.getElementById('tb-' + type);
+    if (item) item.classList.remove('active');
+  }
+}
+
+function maximizeWindow(type) {
+  const win = state.windows[type];
+  if (!win) return;
+  if (win.dataset.maximized === 'true') {
+    win.style.left = win.dataset.origLeft;
+    win.style.top = win.dataset.origTop;
+    win.style.width = win.dataset.origWidth;
+    win.style.height = win.dataset.origHeight;
+    win.style.transform = '';
+    win.classList.remove('maximized');
+    win.dataset.maximized = 'false';
+  } else {
+    win.dataset.origLeft = win.style.left;
+    win.dataset.origTop = win.style.top;
+    win.dataset.origWidth = win.style.width;
+    win.dataset.origHeight = win.style.height;
+    win.style.left = '2px';
+    win.style.top = '2px';
+    win.style.width = (window.innerWidth - 4) + 'px';
+    win.style.height = (window.innerHeight - 40) + 'px';
+    win.style.transform = '';
+    win.classList.add('maximized');
+    win.dataset.maximized = 'true';
+  }
+  if (type === 'floorplan') {
+    const canvas = document.getElementById('floor-canvas');
+    if (canvas) {
+      canvas.width = parseInt(win.style.width) - 4;
+      canvas.height = parseInt(win.style.height) - 32;
+    }
+  }
+}
+
+function focusWindow(type) {
+  const win = state.windows[type];
+  if (!win) return;
+  state.windowZ++;
+  win.style.zIndex = state.windowZ;
+  win.classList.remove('minimized');
+  // Update taskbar
+  document.querySelectorAll('.taskbar-item').forEach(el => el.classList.remove('active'));
+  const tb = document.getElementById('tb-' + type);
+  if (tb) tb.classList.add('active');
+}
+
+// --- Draggable ---
+function makeDraggable(win) {
+  const titlebar = win.querySelector('.window-titlebar');
+  if (!titlebar) return;
+  let isDragging = false, startX, startY, origLeft, origTop;
+  titlebar.addEventListener('mousedown', (e) => {
+    if (e.target.classList.contains('win-btn')) return;
+    if (win.dataset.maximized === 'true') return;
+    isDragging = true;
+    startX = e.clientX; startY = e.clientY;
+    origLeft = win.offsetLeft; origTop = win.offsetTop;
+    focusWindow(win.id.replace('win-', ''));
+  });
+  document.addEventListener('mousemove', (e) => {
+    if (!isDragging) return;
+    win.style.left = (origLeft + e.clientX - startX) + 'px';
+    win.style.top = (origTop + e.clientY - startY) + 'px';
+  });
+  document.addEventListener('mouseup', () => { isDragging = false; });
+}
+
+// --- Taskbar ---
+function updateTaskbar() {
+  const container = document.getElementById('taskbar-items');
+  container.innerHTML = '';
+  const labels = {floorplan:'📡 WiFi Explorer',radar:'🛸 Ghost Radar',stats:'📊 Signal Stats',about:'ℹ️ About'};
+  for (const [type] of Object.entries(state.windows)) {
+    const item = document.createElement('div');
+    item.className = 'taskbar-item active';
+    item.id = 'tb-' + type;
+    item.innerHTML = labels[type] || type;
+    item.onclick = () => openWindow(type);
+    container.appendChild(item);
+  }
+}
+
+// --- Controls ---
+function resetGhosts() { initGhosts(); updateLegend(); showNotification('Ghosts Reset', 'New ghost signatures detected!'); }
+function toggleTrails() { state.showTrails = !state.showTrails; }
+function toggleRings() { state.showRings = !state.showRings; }
+
+// --- Legend ---
+function updateLegend() {
+  const el = document.getElementById('legend-content');
+  if (!el) return;
+  el.innerHTML = state.ghosts.map(g =>
+    `<div class="legend-item"><div class="legend-dot" style="background:${g.color}"></div>${g.name}</div>`
+  ).join('');
+}
+
+// --- Signal meter ---
+function updateSignalMeter() {
+  const el = document.getElementById('signal-bars');
+  if (!el) return;
+  const apNames = ['AP-1F','AP-2F','AP-3F'];
+  el.innerHTML = apNames.map(name => {
+    const strength = Math.floor(50 + Math.random() * 50);
+    const color = strength > 70 ? '#00AA00' : strength > 40 ? '#AA8800' : '#CC0000';
+    return `<div class="signal-meter"><label>${name}</label><div class="signal-bar"><div class="signal-fill" style="width:${strength}%;background:${color}"></div></div><span class="signal-value">${strength}%</span></div>`;
+  }).join('');
+}
+
+// --- Notifications ---
+function showNotification(title, body) {
+  const el = document.getElementById('notification');
+  el.querySelector('.notif-title').textContent = title;
+  document.getElementById('notif-body').textContent = body;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 4000);
+}
+
+// --- Drawing ---
+function drawFloorPlan(canvas) {
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width, h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+
+  // Background grid
+  ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x < w; x += 40) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+  }
+  for (let y = 0; y < h; y += 40) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+  }
+
+  // Room outlines
+  ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([8, 4]);
+  // Living room
+  ctx.strokeRect(50, 30, 350, 250);
+  ctx.fillStyle = 'rgba(255,255,255,0.05)';
+  ctx.fillRect(50, 30, 350, 250);
+  ctx.fillStyle = 'rgba(255,255,255,0.6)';
+  ctx.font = '11px Tahoma';
+  ctx.fillText('LIVING ROOM', 70, 55);
+  // Kitchen
+  ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+  ctx.strokeRect(420, 30, 280, 200);
+  ctx.fillStyle = 'rgba(255,255,255,0.05)';
+  ctx.fillRect(420, 30, 280, 200);
+  ctx.fillStyle = 'rgba(255,255,255,0.6)';
+  ctx.fillText('KITCHEN', 440, 55);
+  // Bedroom
+  ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+  ctx.strokeRect(50, 300, 300, 250);
+  ctx.fillStyle = 'rgba(255,255,255,0.05)';
+  ctx.fillRect(50, 300, 300, 250);
+  ctx.fillStyle = 'rgba(255,255,255,0.6)';
+  ctx.fillText('BEDROOM', 70, 325);
+  // Bathroom
+  ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+  ctx.strokeRect(370, 250, 330, 140);
+  ctx.fillStyle = 'rgba(255,255,255,0.05)';
+  ctx.fillRect(370, 250, 330, 140);
+  ctx.fillStyle = 'rgba(255,255,255,0.6)';
+  ctx.fillText('BATHROOM', 390, 275);
+  // Hallway
+  ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+  ctx.setLineDash([4, 4]);
+  ctx.strokeRect(400, 250, 60, 140);
+  ctx.fillStyle = 'rgba(255,255,255,0.5)';
+  ctx.fillText('HALL', 410, 325);
+  ctx.setLineDash([]);
+
+  // WiFi AP rings
+  if (state.showRings) {
+    state.apPositions.forEach((ap, i) => {
+      const colors = ['rgba(0,120,215,', 'rgba(0,180,100,', 'rgba(215,0,120,'];
+      for (let r = 40; r <= state.scanRadius; r += 40) {
+        ctx.strokeStyle = colors[i] + (0.15 - r/state.scanRadius * 0.1) + ')';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.arc(ap.x, ap.y, r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    });
+  }
+
+  // AP markers
+  state.apPositions.forEach((ap, i) => {
+    const colors = ['#0078D7','#00B464','#D70078'];
+    // Signal cone
+    ctx.fillStyle = colors[i] + '20';
+    ctx.beginPath();
+    ctx.arc(ap.x, ap.y, state.scanRadius, 0, Math.PI * 2);
+    ctx.fill();
+    // Icon
+    ctx.fillStyle = colors[i];
+    ctx.beginPath();
+    ctx.arc(ap.x, ap.y, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 8px Tahoma';
+    ctx.textAlign = 'center';
+    ctx.fillText('📶', ap.x, ap.y + 3);
+    ctx.textAlign = 'start';
+    // Label
+    ctx.fillStyle = 'rgba(255,255,255,0.8)';
+    ctx.font = '10px Tahoma';
+    ctx.fillText(ap.name, ap.x - 20, ap.y - 14);
+  });
+
+  // Ghost trails
+  state.ghosts.forEach(g => g.drawTrail(ctx));
+
+  // Ghosts
+  state.ghosts.forEach(g => g.drawGhost(ctx, g.x, g.y));
+
+  // Scan line sweep
+  ctx.save();
+  ctx.translate(400, 300);
+  const scanAngle = state.scanAngle;
+  ctx.rotate(scanAngle);
+  const gradient = ctx.createConicalGradient ? null : null;
+  const sweepGrad = ctx.createLinearGradient(0, 0, state.scanRadius, 0);
+  sweepGrad.addColorStop(0, 'rgba(0,255,0,0.3)');
+  sweepGrad.addColorStop(1, 'rgba(0,255,0,0)');
+  ctx.fillStyle = sweepGrad;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.arc(0, 0, state.scanRadius, -0.3, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(0,255,0,0.5)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(state.scanRadius, 0);
+  ctx.stroke();
+  ctx.restore();
+
+  // Status text
+  ctx.fillStyle = 'rgba(255,255,255,0.5)';
+  ctx.font = '10px Tahoma';
+  ctx.fillText(`Ghosts: ${state.ghosts.length} | APs: ${state.apPositions.length}`, 10, h - 10);
+}
+
+// --- Radar Drawing ---
+function drawRadar(canvas) {
+  const ctx = canvas.getContext('2d');
+  const cx = 100, cy = 100, r = 90;
+  ctx.clearRect(0, 0, 200, 200);
+
+  // Background
+  ctx.fillStyle = '#1a1a2e';
+  ctx.beginPath();
+  ctx.arc(cx, cy, r + 5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Grid circles
+  ctx.strokeStyle = 'rgba(0,255,0,0.15)';
+  ctx.lineWidth = 1;
+  for (let i = 1; i <= 4; i++) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * i / 4, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  // Cross lines
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - r); ctx.lineTo(cx, cy + r);
+  ctx.moveTo(cx - r, cy); ctx.lineTo(cx + r, cy);
+  ctx.stroke();
+
+  // Sweep
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(state.scanAngle);
+  const sweep = ctx.createConicalGradient
+    ? null
+    : ctx.createLinearGradient(0, 0, r, 0);
+  const sweepGrad = ctx.createLinearGradient(0, 0, r, 0);
+  sweepGrad.addColorStop(0, 'rgba(0,255,0,0.4)');
+  sweepGrad.addColorStop(1, 'rgba(0,255,0,0)');
+  ctx.fillStyle = sweepGrad;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.arc(0, 0, r, -0.25, 0);
+  ctx.closePath();
+  ctx.fill();
+  // Sweep line
+  ctx.strokeStyle = 'rgba(0,255,0,0.7)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(r, 0);
+  ctx.stroke();
+  ctx.restore();
+
+  // Ghost blips
+  state.ghosts.forEach(g => {
+    const relX = (g.x / 800) * 2 - 1;
+    const relY = (g.y / 600) * 2 - 1;
+    const bx = cx + relX * r;
+    const by = cy + relY * r;
+    const dist = Math.sqrt((bx-cx)**2 + (by-cy)**2);
+    if (dist < r) {
+      const alpha = Math.max(0.2, 1 - dist/r);
+      ctx.fillStyle = g.color + Math.floor(alpha * 255).toString(16).padStart(2,'0');
+      ctx.beginPath();
+      ctx.arc(bx, by, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+
+  // Center dot
+  ctx.fillStyle = 'rgba(0,255,0,0.8)';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 3, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Border
+  ctx.strokeStyle = 'rgba(0,255,0,0.5)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r + 2, 0, Math.PI * 2);
+  ctx.stroke();
+}
+
+// --- Log ---
+function updateLog() {
+  const el = document.getElementById('log-content');
+  if (!el) return;
+  const now = new Date().toLocaleTimeString();
+  if (state.ghosts.length > 0) {
+    const g = state.ghosts[0];
+    const entry = `[${now}] ${g.name} detected at (${Math.floor(g.x)},${Math.floor(g.y)}) — signal: ${Math.floor(60+rng()*40)}%`;
+    state.ghostLog.push(entry);
+    if (state.ghostLog.length > 50) state.ghostLog.shift();
+    el.innerHTML = state.ghostLog.join('<br>');
+    el.scrollTop = el.scrollHeight;
+  }
+}
+
+// --- Animation Loop ---
+let lastTime = 0;
+function animate(timestamp) {
+  const dt = Math.min((timestamp - lastTime) / 1000, 0.1);
+  lastTime = timestamp;
+  state.time += dt;
+  state.scanAngle += dt * 0.8;
+
+  // Update ghosts
+  state.ghosts.forEach(g => g.update(dt));
+
+  // Floor plan
+  const floorCanvas = document.getElementById('floor-canvas');
+  if (floorCanvas) drawFloorPlan(floorCanvas);
+
+  // Radar
+  const radarCanvas = document.getElementById('radar-canvas');
+  if (radarCanvas) drawRadar(radarCanvas);
+
+  // Update UI periodically
+  if (Math.floor(state.time * 2) % 5 === 0) {
+    updateLegend();
+    updateSignalMeter();
+  }
+  if (Math.floor(state.time * 0.5) % 10 === 0) {
+    updateLog();
+  }
+
+  // Random ghost event
+  if (rng() < 0.002) {
+    const g = state.ghosts[Math.floor(rng() * state.ghosts.length)];
+    if (g) {
+      showNotification('👻 Ghost Detected!', `${g.name} moved near ${state.apPositions[Math.floor(rng()*state.apPositions.length)].name}`);
+    }
+  }
+
+  requestAnimationFrame(animate);
+}
+
+// --- Start ---
+requestAnimationFrame(animate);
+
+// Auto-open floorplan
+setTimeout(() => openWindow('floorplan'), 300);
+</script>
+</body>
+</html>
